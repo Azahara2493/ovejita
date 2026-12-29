@@ -140,7 +140,7 @@ function pintar() {
   $app.replaceChildren((vistas[pantalla] || menu)());
   window.scrollTo(0, 0);
 }
-const volver = () => h("button", { class: "volver", onclick: () => history.back() }, "‹ Volver");
+const volver = () => h("button", { class: "volver", onclick: () => { if (window.speechSynthesis) speechSynthesis.cancel(); history.back(); } }, "‹ Volver");
 
 /* ---------- Menú ---------- */
 function opcion(ico, titulo, sub, fn) {
@@ -364,7 +364,54 @@ function hablar() {
   ta.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); enviar(); }
   });
-  const burbuja = m => h("div", { class: "burbuja " + (m.role === "user" ? "yo" : "ella") }, m.content);
+  const hablar = (t, b) => {
+    const ss = window.speechSynthesis;
+    if (!ss) { toast("Tu celular no tiene voz disponible"); return; }
+    const activa = ss.speaking && b.classList.contains("sonando");
+    ss.cancel(); document.querySelectorAll(".oir.sonando").forEach(x => { x.classList.remove("sonando"); x.textContent = "🔊"; });
+    if (activa) return;
+    const u = new SpeechSynthesisUtterance(t.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, "").replace(/\s+/g, " ").trim());
+    const vs = ss.getVoices().filter(v => /^es/i.test(v.lang));
+    const v = vs.find(x => /es[-_](PE|MX|US|419)/i.test(x.lang)) || vs[0];
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "es-PE";
+    u.rate = 0.95;
+    const fin = () => { b.classList.remove("sonando"); b.textContent = "🔊"; };
+    u.onend = fin; u.onerror = fin;
+    b.classList.add("sonando"); b.textContent = "⏹";
+    ss.speak(u);
+  };
+  const burbuja = m => {
+    if (m.role === "user") return h("div", { class: "burbuja yo" }, m.content);
+    const b = h("button", { class: "oir", type: "button", "aria-label": "Escuchar esta respuesta" }, "🔊");
+    b.onclick = () => hablar(m.content, b);
+    return h("div", { class: "burbuja ella" }, m.content, h("div", { class: "oir-w" }, b));
+  };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, base = "";
+  const micBtn = h("button", { class: "btn sec mic", type: "button", "aria-label": "Hablar" }, "🎤");
+  const pararMic = () => { if (rec) { try { rec.stop(); } catch (e) {} } };
+  micBtn.onclick = () => {
+    if (!SR) { toast("Este navegador no tiene dictado. Prueba desde Chrome."); return; }
+    if (rec) { pararMic(); return; }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    rec = new SR(); rec.lang = "es-PE"; rec.interimResults = true; rec.continuous = true;
+    base = ta.value ? ta.value.replace(/\s*$/, " ") : "";
+    rec.onresult = e => { let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; ta.value = base + t; };
+    const fin = () => { rec = null; micBtn.classList.remove("grab"); micBtn.textContent = "🎤"; ta.focus(); };
+    rec.onend = fin;
+    rec.onerror = e => { fin(); if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Permite el micrófono para poder dictar"); else if (e.error === "no-speech") toast("No te escuché. Intenta otra vez"); };
+    micBtn.classList.add("grab"); micBtn.textContent = "⏹";
+    try { rec.start(); } catch (e) { rec = null; micBtn.classList.remove("grab"); micBtn.textContent = "🎤"; }
+  };
+  const VOZ = "ovejita.voz"; let autoVoz = false; try { autoVoz = localStorage.getItem(VOZ) === "1"; } catch (e) {}
+  const vozBtn = h("button", { class: "btn txt chico", type: "button" });
+  const pintarVoz = () => { vozBtn.textContent = autoVoz ? "🔊 Voz: sí" : "🔇 Voz: no"; vozBtn.setAttribute("aria-pressed", autoVoz ? "true" : "false"); };
+  vozBtn.onclick = () => {
+    autoVoz = !autoVoz; try { localStorage.setItem(VOZ, autoVoz ? "1" : "0"); } catch (e) {}
+    if (!autoVoz && window.speechSynthesis) speechSynthesis.cancel();
+    pintarVoz(); toast(autoVoz ? "Te leeré mis respuestas en voz alta" : "Voz desactivada");
+  };
+  pintarVoz();
   const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
   const pintarChat = () => {
     const els = S.chat.length ? S.chat.map(burbuja)
@@ -384,7 +431,8 @@ function hablar() {
   const emBtn = h("button", { class: "btn sec emo-abrir", type: "button", "aria-label": "Emojis", onclick: () => { panel.hidden = !panel.hidden; } }, "😊");
   let ocupado = false;
   async function enviar() {
-    const t = ta.value.trim(); if (!t || ocupado) return;
+    pararMic(); const t = ta.value.trim(); if (!t || ocupado) return;
+    if (window.speechSynthesis) speechSynthesis.cancel();
     if (!navigator.onLine) { toast("No hay señal. Tu mensaje se queda aquí."); return; }
     ocupado = true; btn.disabled = true;
     S.chat.push({ role: "user", content: t }); guardar(); ta.value = ""; pintarChat();
@@ -405,15 +453,16 @@ function hablar() {
       if (e.message === "codigo") { pintar(); return; }
     }
     ocupado = false; btn.disabled = false; pintarChat();
+    if (autoVoz) { const u = S.chat[S.chat.length - 1]; const bs = lista.querySelectorAll(".oir"); if (u && u.role === "assistant" && bs.length) hablar(u.content, bs[bs.length - 1]); }
   }
   const nueva = () => { if (!S.chat.length) return; S.chat = []; guardar(); pintarChat(); toast("Conversación nueva"); };
   setTimeout(pintarChat, 0);
   return h("section", { class: "pantalla" },
-    h("div", { class: "barra" }, volver(), h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
+    h("div", { class: "barra" }, volver(), vozBtn, h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
     h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
     lista,
-    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, ta, btn),
-      h("button", { class: "volver-abajo", onclick: () => history.back() }, "‹ Volver al menú")));
+    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, micBtn, ta, btn),
+      h("button", { class: "volver-abajo", onclick: () => { if (window.speechSynthesis) speechSynthesis.cancel(); history.back(); } }, "‹ Volver al menú")));
 }
 
 /* ---------- Respaldo ---------- */
