@@ -55,7 +55,7 @@ p{margin:0 0 10px}
 .btn.sec:active{box-shadow:0 1px 0 #cdbff066}
 .btn.txt{background:none;box-shadow:none;color:var(--texto2);padding:10px 14px;font-weight:700}
 .fila{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
-.barra{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.barra{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;margin-bottom:6px}
 .volver{background:none;border:0;font:inherit;font-weight:800;color:var(--texto2);padding:8px 4px;cursor:pointer}
 textarea,input[type=text]{
   width:100%;font:inherit;color:var(--texto);background:var(--blanco);
@@ -140,3 +140,7 @@ textarea::placeholder,input::placeholder{color:#a99bd0}
 .tarjeta input{display:block;width:100%;margin-bottom:8px}
 
 .volver-abajo{display:block;margin:0 auto;padding:6px 16px 10px;font:inherit;font-weight:800;font-size:15px;color:var(--lila-osc);background:none;border:0;cursor:pointer}
+
+.oir-w{margin-top:6px;text-align:right}.oir{border:0;background:var(--borde);border-radius:14px;padding:4px 10px;font-size:15px;cursor:pointer}.oir.sonando{background:var(--lila);color:#fff}
+.mic{padding:10px 12px;font-size:20px}.mic.grab{background:#e0457b;color:#fff;animation:late 1.2s ease-in-out infinite}
+@keyframes late{50%{opacity:.6}}

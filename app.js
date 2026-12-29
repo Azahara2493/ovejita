@@ -336,8 +336,9 @@ function codigo(dest) {
 const perfilTexto = () => {
   const r = PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
   const n = (S.notas || []).length ? "Cosas que ha ido contando en el chat:\n- " + S.notas.join("\n- ") : "";
-  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú.";
-  return [est, n, r].filter(Boolean).join("\n\n");
+  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú. Si te pide guardar algo, SIEMPRE pon la etiqueta <<guardar: ...>> en esa misma respuesta (con el título que se mencionó en la conversación, aunque lo haya dicho ella); nunca prometas guardarlo \"después\" ni digas que no puedes. Cada vez que TÚ recomiendes una película, canción, artista o libro, añade también, en línea aparte, <<sugerido: tipo | título | autor o artista>> (no se le muestra; es para que recuerdes lo que ya le recomendaste). IMPORTANTE: tú solo ves los últimos mensajes de la conversación, no todos. Si ella dice que le recomendaste o dijiste algo y no lo ves, NO lo niegues ni digas que no aparece: créele, di con naturalidad que seguramente quedó más atrás en la conversación, y sigue desde lo que ella te cuente (pregúntale el título si lo necesitas). Nunca la hagas dudar de lo que recuerda ni de lo que vio.";
+  const sg = (S.sug || []).length ? "Cosas que ya le has recomendado antes (aunque ya no veas ese mensaje):\n- " + S.sug.slice(-20).map(x => x.tipo + ": " + x.titulo + (x.aut ? " (" + x.aut + ")" : "")).join("\n- ") : "";
+  return [est, sg, n, r].filter(Boolean).join("\n\n");
 };
 function agregarNotas(ns) {
   S.notas = S.notas || [];
@@ -364,6 +365,9 @@ function hablar() {
   ta.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); enviar(); }
   });
+  const puntaje = v => (/natural|neural|online/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 3 : 0) + (/es[-_](PE|MX|US|419|CO|AR)/i.test(v.lang) ? 1 : 0) - (/espeak|compact/i.test(v.name) ? 5 : 0);
+  const voces = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^es/i.test(v.lang)).sort((a, b) => puntaje(b) - puntaje(a));
+  const vozElegida = () => { const vs = voces(); let u = ""; try { u = localStorage.getItem("ovejita.vozn") || ""; } catch (e) {} return vs.find(v => v.voiceURI === u) || vs[0]; };
   const hablar = (t, b) => {
     const ss = window.speechSynthesis;
     if (!ss) { toast("Tu celular no tiene voz disponible"); return; }
@@ -371,8 +375,7 @@ function hablar() {
     ss.cancel(); document.querySelectorAll(".oir.sonando").forEach(x => { x.classList.remove("sonando"); x.textContent = "🔊"; });
     if (activa) return;
     const u = new SpeechSynthesisUtterance(t.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, "").replace(/\s+/g, " ").trim());
-    const vs = ss.getVoices().filter(v => /^es/i.test(v.lang));
-    const v = vs.find(x => /es[-_](PE|MX|US|419)/i.test(x.lang)) || vs[0];
+    const v = vozElegida();
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "es-PE";
     u.rate = 0.95;
     const fin = () => { b.classList.remove("sonando"); b.textContent = "🔊"; };
@@ -412,6 +415,15 @@ function hablar() {
     pintarVoz(); toast(autoVoz ? "Te leeré mis respuestas en voz alta" : "Voz desactivada");
   };
   pintarVoz();
+  const otraBtn = h("button", { class: "btn txt chico", type: "button", "aria-label": "Probar otra voz" }, "🎙 Otra voz");
+  otraBtn.onclick = () => {
+    const vs = voces(); if (!vs.length) { toast("Este aparato no tiene voces en español"); return; }
+    const i = vs.findIndex(v => v === vozElegida()); const v = vs[(i + 1) % vs.length];
+    try { localStorage.setItem("ovejita.vozn", v.voiceURI); } catch (e) {}
+    const ss = speechSynthesis; ss.cancel();
+    const u = new SpeechSynthesisUtterance("Hola Cinthia, así suena esta voz."); u.voice = v; u.lang = v.lang; u.rate = 0.95; ss.speak(u);
+    toast("Voz " + ((i + 1) % vs.length + 1) + " de " + vs.length + ": " + v.name.replace(/^(Microsoft|Google)\s*/i, "").slice(0, 28));
+  };
   const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
   const pintarChat = () => {
     const els = S.chat.length ? S.chat.map(burbuja)
@@ -458,7 +470,7 @@ function hablar() {
   const nueva = () => { if (!S.chat.length) return; S.chat = []; guardar(); pintarChat(); toast("Conversación nueva"); };
   setTimeout(pintarChat, 0);
   return h("section", { class: "pantalla" },
-    h("div", { class: "barra" }, volver(), vozBtn, h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
+    h("div", { class: "barra" }, volver(), vozBtn, window.speechSynthesis ? otraBtn : "", h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
     h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
     lista,
     h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, micBtn, ta, btn),
@@ -506,6 +518,11 @@ function agregarRec(tipo, titulo, nota) {
 }
 function extraerRecs(texto) {
   let n = 0;
+  texto = String(texto || "").replace(/<<sugerido:\s*([^>]{3,300})>>/gi, (_, x) => {
+    const p = x.split("|").map(v => v.trim()); const t = String(p[1] || "").slice(0, 100);
+    if (t.length > 1) { S.sug = S.sug || []; if (!S.sug.some(y => norm(y.titulo) === norm(t))) S.sug.push({ tipo: p[0] || "", titulo: t, aut: String(p[2] || "").slice(0, 60) }); if (S.sug.length > 30) S.sug = S.sug.slice(-30); }
+    return "";
+  });
   const limpio = String(texto || "").replace(/<<guardar:\s*([^>]{3,300})>>/gi, (_, x) => {
     const p = x.split("|").map(v => v.trim()); if (agregarRec(tipoRec(p[0]), p[1], p[2])) n++; return "";
   }).replace(/\n{3,}/g, "\n\n").trim();
@@ -620,6 +637,7 @@ const revisarLock = () => {
 setInterval(revisarLock, 5000);
 window.addEventListener("pageshow", revisarLock);
 window.addEventListener("focus", revisarLock);
+if (S.cfg && !S.cfg.mig16 && (S.survey.done || (S.chat || []).length)) { S.cfg.mig16 = 1; agregarRec("libros", "The Highly Sensitive Person (Personas altamente sensibles)", "Elaine Aron"); guardar(); }
 if (S.cfg && S.cfg.pin && !S.clave) { S.clave = S.cfg.pin; delete S.cfg.pin; guardar(); }
 { const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
 
