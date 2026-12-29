@@ -76,7 +76,7 @@ function toast(msg) {
 }
 const oveja = (n, tam) => h("img", { class: "oveja " + (tam || ""), src: "" + n + ".png", alt: "", draggable: "false" });
 const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-const nombre = () => (S.survey.answers[0] || "").trim();
+const nombre = () => { const t = (S.survey.answers[0] || "").split(/[,.;:\n!?]/)[0].trim(); return t.length > 22 ? t.slice(0, 22).trim() : t; };
 const esc = fn => () => fn();
 
 /* ---------- Navegación (el botón atrás de Android funciona) ---------- */
@@ -113,12 +113,7 @@ function menu() {
     h("div", { class: "menu" },
       opcion("📖", "Mis citas", "Las que guardaste", () => ir("citas")),
       opcion("🤍", "Necesito una palabra", "Cuando tú quieras", () => ir("guia")),
-      opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))),
-    h("div", { class: "pie" },
-      h("div", { class: "fila", style: "margin:0" },
-        h("button", { class: "btn txt chico", onclick: exportar }, "Guardar respaldo"),
-        h("label", { class: "btn txt chico", style: "cursor:pointer" }, "Restaurar",
-          h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: importar })))));
+      opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))));
 }
 
 /* ---------- Encuesta ---------- */
@@ -153,7 +148,13 @@ function sobreti() {
     PREGUNTAS.map((q, i) => h("div", { class: "item resp", role: "button", tabindex: 0, style: "cursor:pointer",
       onclick: () => ir("encuesta", { i }) },
       h("div", { class: "q" }, q),
-      ans[i] ? h("div", { class: "a" }, ans[i]) : h("div", { class: "a vacio" }, "Sin responder"))));
+      ans[i] ? h("div", { class: "a" }, ans[i]) : h("div", { class: "a vacio" }, "Sin responder"))),
+    h("div", { class: "pie" },
+      h("p", { class: "suave chico" }, "Copia de seguridad (solo si cambias de celular):"),
+      h("div", { class: "fila", style: "margin:0" },
+        h("button", { class: "btn txt chico", onclick: exportar }, "Guardar copia"),
+        h("label", { class: "btn txt chico", style: "cursor:pointer" }, "Restaurar",
+          h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: importar })))));
 }
 
 /* ---------- Guía (solo cuando ella la pide) ---------- */
