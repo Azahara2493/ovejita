@@ -336,7 +336,7 @@ function codigo(dest) {
 const perfilTexto = () => {
   const r = PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
   const n = (S.notas || []).length ? "Cosas que ha ido contando en el chat:\n- " + S.notas.join("\n- ") : "";
-  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú. Si te pide guardar algo, SIEMPRE pon la etiqueta <<guardar: ...>> en esa misma respuesta (con el título que se mencionó en la conversación, aunque lo haya dicho ella); nunca prometas guardarlo \"después\" ni digas que no puedes. Cada vez que TÚ recomiendes una película, canción, artista o libro, añade también, en línea aparte, <<sugerido: tipo | título | autor o artista>> (no se le muestra; es para que recuerdes lo que ya le recomendaste). IMPORTANTE: tú solo ves los últimos mensajes de la conversación, no todos. Si ella dice que le recomendaste o dijiste algo y no lo ves, NO lo niegues ni digas que no aparece: créele, di con naturalidad que seguramente quedó más atrás en la conversación, y sigue desde lo que ella te cuente (pregúntale el título si lo necesitas). Nunca la hagas dudar de lo que recuerda ni de lo que vio.";
+  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú. Si te pide guardar algo, SIEMPRE pon la etiqueta <<guardar: ...>> en esa misma respuesta (con el título que se mencionó en la conversación, aunque lo haya dicho ella); nunca prometas guardarlo \"después\" ni digas que no puedes. Cada vez que TÚ recomiendes una película, canción, artista o libro, añade también, en línea aparte, <<sugerido: tipo | título | autor o artista>> (no se le muestra; es para que recuerdes lo que ya le recomendaste). IMPORTANTE: tú solo ves los últimos mensajes de la conversación, no todos. Si ella dice que le recomendaste o dijiste algo y no lo ves, NO lo niegues ni digas que no aparece: créele, di con naturalidad que seguramente quedó más atrás en la conversación, y sigue desde lo que ella te cuente (pregúntale el título si lo necesitas). Nunca la hagas dudar de lo que recuerda ni de lo que vio. La app SÍ tiene la sección \"Mis citas\" (menú principal) para guardar citas bíblicas. Si ella te pide guardar o registrar una cita bíblica, añade al final, en línea aparte, <<cita: Libro cap:vers | texto o nota que ELLA escribió, si lo pegó>> por cada una, y confirma con una frase corta que quedó en Mis citas. Tú no escribes el texto de los versículos: solo guardas la referencia y, si ella pegó el texto de su Biblia, ese mismo texto como nota. Nunca digas que no existe esa sección ni que no puedes guardarlas.";
   const sg = (S.sug || []).length ? "Cosas que ya le has recomendado antes (aunque ya no veas ese mensaje):\n- " + S.sug.slice(-20).map(x => x.tipo + ": " + x.titulo + (x.aut ? " (" + x.aut + ")" : "")).join("\n- ") : "";
   return [est, sg, n, r].filter(Boolean).join("\n\n");
 };
@@ -456,7 +456,8 @@ function hablar() {
       if (!r.ok) throw new Error("http");
       const d = await r.json(); if (!d.text) throw new Error("vacio");
       const gu = extraerRecs(d.text); d.text = gu.texto || d.text;
-      if (gu.n) toast("Guardé " + (gu.n === 1 ? "1 recomendación" : gu.n + " recomendaciones") + " ⭐");
+      if (gu.nc) toast("Guardé " + (gu.nc === 1 ? "1 cita" : gu.nc + " citas") + " en Mis citas 📖");
+      else if (gu.n) toast("Guardé " + (gu.n === 1 ? "1 recomendación" : gu.n + " recomendaciones") + " ⭐");
       S.chat.push({ role: "assistant", content: d.text, opciones: Array.isArray(d.opciones) ? d.opciones.slice(0, 4) : [] });
       agregarNotas(d.notas); guardar();
     } catch (e) {
@@ -517,7 +518,12 @@ function agregarRec(tipo, titulo, nota) {
   return true;
 }
 function extraerRecs(texto) {
-  let n = 0;
+  let n = 0, nc = 0;
+  texto = String(texto || "").replace(/<<cita:\s*([^>]{3,900})>>/gi, (_, x) => {
+    const i = x.indexOf("|"); const ref = (i < 0 ? x : x.slice(0, i)).trim().slice(0, 60); const nota = (i < 0 ? "" : x.slice(i + 1)).trim().slice(0, 700);
+    if (ref.length > 2 && !S.citas.some(c => norm(c.ref) === norm(ref))) { S.citas.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ref, nota, fav: false, ts: Date.now() }); nc++; }
+    return "";
+  });
   texto = String(texto || "").replace(/<<sugerido:\s*([^>]{3,300})>>/gi, (_, x) => {
     const p = x.split("|").map(v => v.trim()); const t = String(p[1] || "").slice(0, 100);
     if (t.length > 1) { S.sug = S.sug || []; if (!S.sug.some(y => norm(y.titulo) === norm(t))) S.sug.push({ tipo: p[0] || "", titulo: t, aut: String(p[2] || "").slice(0, 60) }); if (S.sug.length > 30) S.sug = S.sug.slice(-30); }
@@ -526,7 +532,7 @@ function extraerRecs(texto) {
   const limpio = String(texto || "").replace(/<<guardar:\s*([^>]{3,300})>>/gi, (_, x) => {
     const p = x.split("|").map(v => v.trim()); if (agregarRec(tipoRec(p[0]), p[1], p[2])) n++; return "";
   }).replace(/\n{3,}/g, "\n\n").trim();
-  return { texto: limpio, n };
+  return { texto: limpio, n, nc };
 }
 function recs() {
   const tab = TIPOS[params.tab] ? params.tab : "peliculas";
@@ -638,6 +644,14 @@ setInterval(revisarLock, 5000);
 window.addEventListener("pageshow", revisarLock);
 window.addEventListener("focus", revisarLock);
 if (S.cfg && !S.cfg.mig16 && (S.survey.done || (S.chat || []).length)) { S.cfg.mig16 = 1; agregarRec("libros", "The Highly Sensitive Person (Personas altamente sensibles)", "Elaine Aron"); guardar(); }
+if (S.cfg && !S.cfg.mig17 && (S.survey.done || (S.chat || []).length)) {
+  S.cfg.mig17 = 1;
+  [["Santiago 1:5-6", "Si alguno de ustedes ve que le falta sabiduría, que se la pida a Dios, pues da con agrado a todos sin hacerse rogar. Él se la dará.\n\n6. Pero hay que pedir con fe, sin vacilar, porque el que vacila se parece a las olas del mar que están a merced del viento."],
+   ["Santiago 1:19-20", "19. Hermanos muy queridos, sean prontos para escuchar, pero lentos para hablar y enojarse,\n\n20. pues la ira del hombre no realiza la justicia de Dios."],
+   ["Proverbios 15:1", "Una respuesta amable calma la furia, una palabra hiriente hace que aumente la cólera."]]
+    .forEach(([ref, nota]) => { if (!S.citas.some(c => norm(c.ref) === norm(ref))) S.citas.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ref, nota, fav: false, ts: Date.now() }); });
+  guardar();
+}
 if (S.cfg && S.cfg.pin && !S.clave) { S.clave = S.cfg.pin; delete S.cfg.pin; guardar(); }
 { const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
 
