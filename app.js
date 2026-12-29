@@ -575,7 +575,7 @@ if (S.cfg && S.cfg.pin && !S.clave) { S.clave = S.cfg.pin; delete S.cfg.pin; gua
 { const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
 
 /* ---------- Inicio ---------- */
-const VERSION = "v13";
+const VERSION = "V1";
 let recargado = false;
 const hubo = "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
 function buscarActualizacion() { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); }
