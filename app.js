@@ -473,7 +473,7 @@ function hablar() {
     h("div", { class: "barra" }, volver(), vozBtn, window.speechSynthesis ? otraBtn : "", h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
     h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
     lista,
-    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, micBtn, ta, btn),
+    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, h("div", { class: "herr" }, emBtn, micBtn, btn), ta),
       h("button", { class: "volver-abajo", onclick: () => { if (window.speechSynthesis) speechSynthesis.cancel(); history.back(); } }, "‹ Volver al menú")));
 }
 
