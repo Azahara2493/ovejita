@@ -161,6 +161,7 @@ function menu() {
       opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))),
     h("div", { class: "pie" },
       h("button", { class: "btn txt chico", onclick: () => ir("clave") }, tienePin() ? "🔒 Clave activada" : "🔒 Poner clave"),
+      h("p", { class: "suave chico", style: "margin:4px 0 0;opacity:.6" }, "Ovejita " + VERSION),
       WORKER_URL && (S.cfg && S.cfg.code
         ? h("button", { class: "btn txt chico", onclick: async () => { await sincronizar(true); if (estadoSync === "ok") toast("Todo al día 💜"); pintar(); } },
             estadoSync === "error" ? "Sin sincronizar · reintentar" : "☁ Tus aparatos están conectados")
@@ -561,11 +562,30 @@ document.addEventListener("keydown", e => {
   if (/^[0-9]$/.test(e.key)) tecladoActivo.tocar(e.key); else if (e.key === "Backspace") tecladoActivo.borrar();
 });
 ["pointerdown", "keydown", "scroll", "touchstart"].forEach(ev => document.addEventListener(ev, () => { if (!bloqueado && Date.now() - ultimaAct > 4000) marcar(); }, { passive: true, capture: true }));
-setInterval(() => { if (tienePin() && !bloqueado && !document.hidden && Date.now() - ultimaAct > 300000) bloquear(); }, 15000);
+const revisarLock = () => {
+  if (!tienePin() || bloqueado) return;
+  const a = Math.max(ultimaAct, Number(localStorage.getItem(ACT) || 0));
+  if (Date.now() - a > 60000) bloquear();
+};
+setInterval(revisarLock, 5000);
+window.addEventListener("pageshow", revisarLock);
+window.addEventListener("focus", revisarLock);
 { const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
 
 /* ---------- Inicio ---------- */
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+const VERSION = "v11";
+let recargado = false;
+const hubo = "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
+function buscarActualizacion() { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); }
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  if (hubo) navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (recargado) return; recargado = true;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT") && ae.value) return;
+    location.reload();
+  });
+}
 if (!S.survey.done) { pantalla = "encuesta"; params = { i: 0 }; }
 history.replaceState({ s: pantalla, p: params }, "");
 pintar();
@@ -582,5 +602,7 @@ alAbrir();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { ultimoOculto = Date.now(); marcar(); return; }
   if (tienePin() && ultimoOculto && Date.now() - ultimoOculto > 60000) bloquear();
+  revisarLock();
+  buscarActualizacion();
   alAbrir();
 });
