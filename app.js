@@ -412,7 +412,8 @@ function hablar() {
     h("div", { class: "barra" }, volver(), h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
     h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
     lista,
-    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, ta, btn)));
+    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, ta, btn),
+      h("button", { class: "volver-abajo", onclick: () => history.back() }, "‹ Volver al menú")));
 }
 
 /* ---------- Respaldo ---------- */
@@ -573,7 +574,7 @@ window.addEventListener("focus", revisarLock);
 { const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
 
 /* ---------- Inicio ---------- */
-const VERSION = "v11";
+const VERSION = "v12";
 let recargado = false;
 const hubo = "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
 function buscarActualizacion() { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); }
