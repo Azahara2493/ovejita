@@ -51,8 +51,44 @@ function cargar() {
   } catch (e) {}
   return vacio();
 }
-function guardar() {
+function guardar(sinSync) {
+  if (!sinSync) S.ts = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No pude guardar en este teléfono"); }
+  if (!sinSync) programarSync();
+}
+/* ---------- Sincronización entre aparatos ---------- */
+let syncT = null, estadoSync = "";
+const hayDatos = () => !!((S.survey.answers || []).some(Boolean) || S.citas.length || (S.chat || []).length);
+const datosSync = () => { const d = Object.assign({}, S); delete d.cfg; d.chat = (S.chat || []).slice(-200); return d; };
+async function llamar(accion, extra) {
+  const r = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ code: S.cfg.code, action: accion }, extra || {})) });
+  if (r.status === 401) { S.cfg.code = ""; guardar(true); throw new Error("codigo"); }
+  if (!r.ok) throw new Error("http");
+  return r.json();
+}
+function programarSync() {
+  if (!WORKER_URL || !S.cfg || !S.cfg.code) return;
+  clearTimeout(syncT); syncT = setTimeout(subir, 2000);
+}
+async function subir() {
+  if (!WORKER_URL || !S.cfg.code || !navigator.onLine || !hayDatos()) return;
+  try { await llamar("put", { data: datosSync() }); estadoSync = "ok"; } catch (e) { estadoSync = "error"; }
+}
+async function sincronizar(manual) {
+  if (!WORKER_URL || !S.cfg || !S.cfg.code || !navigator.onLine) return false;
+  try {
+    const d = (await llamar("get")).data;
+    if (d && (!hayDatos() || (d.ts || 0) > (S.ts || 0))) {
+      const cfg = S.cfg; S = Object.assign(vacio(), d, { cfg }); guardar(true); estadoSync = "ok"; return true;
+    }
+    if (hayDatos() && (!d || (S.ts || 0) > (d.ts || 0))) { if (!S.ts) { S.ts = Date.now(); guardar(true); } await subir(); }
+    else estadoSync = "ok";
+  } catch (e) {
+    estadoSync = "error";
+    if (manual) toast(e.message === "codigo" ? "El código no coincide" : "No pude sincronizar ahora");
+  }
+  return false;
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -94,7 +130,7 @@ window.addEventListener("popstate", e => {
   pintar();
 });
 function pintar() {
-  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar };
+  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar, codigo };
   $app.replaceChildren((vistas[pantalla] || menu)());
   window.scrollTo(0, 0);
 }
@@ -115,7 +151,12 @@ function menu() {
       opcion("💬", "Hablar con la ovejita", "Aquí te escucho", () => ir("hablar")),
       opcion("📖", "Mis citas", "Las que guardaste", () => ir("citas")),
       opcion("🤍", "Necesito una palabra", "Cuando tú quieras", () => ir("guia")),
-      opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))));
+      opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))),
+    WORKER_URL && h("div", { class: "pie" },
+      S.cfg && S.cfg.code
+        ? h("button", { class: "btn txt chico", onclick: async () => { await sincronizar(true); if (estadoSync === "ok") toast("Todo al día 💜"); pintar(); } },
+            estadoSync === "error" ? "Sin sincronizar · reintentar" : "☁ Tus aparatos están conectados")
+        : h("button", { class: "btn txt chico", onclick: () => ir("codigo", { dest: "menu" }) }, "Conectar con mi código")));
 }
 
 /* ---------- Encuesta ---------- */
@@ -138,7 +179,8 @@ function encuesta() {
       i > 0 && h("button", { class: "btn sec", onclick: atras }, "Atrás"),
       h("button", { class: "btn sec", onclick: () => { ta.value = ""; sig(); } }, "Omitir"),
       h("button", { class: "btn", onclick: sig }, i === PREGUNTAS.length - 1 ? "Listo" : "Siguiente")),
-    h("button", { class: "btn txt chico", onclick: () => { salvar(); fin(); } }, "Seguir después"));
+    h("button", { class: "btn txt chico", onclick: () => { salvar(); fin(); } }, "Seguir después"),
+    WORKER_URL && !(S.cfg && S.cfg.code) && h("button", { class: "btn txt chico", onclick: () => { salvar(); ir("codigo", { dest: "menu" }); } }, "Ya la uso en otro aparato"));
 }
 
 function sobreti() {
@@ -253,6 +295,29 @@ function itemCita(c) {
 }
 
 
+
+/* ---------- Código (conecta tus aparatos) ---------- */
+function codigo(dest) {
+  dest = dest || params.dest || "menu";
+  const ic = h("input", { type: "text", placeholder: "Tu código", autocomplete: "off", autocapitalize: "off", "aria-label": "Código" });
+  const ok = async () => {
+    const v = ic.value.trim(); if (!v) return;
+    S.cfg = S.cfg || {}; S.cfg.code = v; guardar(true);
+    toast("Conectando…");
+    const cambio = await sincronizar(true);
+    if (!S.cfg.code) { pintar(); return; }
+    toast(cambio ? "Traje tus datos 💜" : "Conectada 💜");
+    if (!S.survey.done && hayDatos()) S.survey.done = true;
+    ir(dest, {}, true);
+  };
+  return h("section", { class: "pantalla centro" },
+    h("div", { class: "barra", style: "width:100%" }, volver()),
+    oveja("acompanando", "m"),
+    h("h2", {}, "Tu código"),
+    h("p", { class: "suave chico" }, "Con el mismo código, tus datos son los mismos en cada aparato."),
+    h("div", { class: "tarjeta" }, ic, h("div", { class: "fila" }, h("button", { class: "btn", onclick: ok }, "Conectar"))));
+}
+
 /* ---------- Hablar con la ovejita ---------- */
 const perfilTexto = () => PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
 function hablar() {
@@ -264,16 +329,7 @@ function hablar() {
       h("h2", {}, "Todavía no estoy conectada"),
       h("p", { class: "suave" }, "Falta un último paso para que pueda responderte. Ya casi."));
   }
-  if (!S.cfg.code) {
-    const ic = h("input", { type: "text", placeholder: "Tu código", autocomplete: "off", "aria-label": "Código" });
-    const ok = () => { const v = ic.value.trim(); if (!v) return; S.cfg.code = v; guardar(); pintar(); };
-    return h("section", { class: "pantalla centro" },
-      h("div", { class: "barra", style: "width:100%" }, volver()),
-      oveja("acompanando", "m"),
-      h("h2", {}, "Tu código"),
-      h("p", { class: "suave chico" }, "Lo escribes una sola vez en este celular."),
-      h("div", { class: "tarjeta" }, ic, h("div", { class: "fila" }, h("button", { class: "btn", onclick: ok }, "Guardar"))));
-  }
+  if (!S.cfg.code) return codigo("hablar");
   const lista = h("div", { class: "chat" });
   const ta = h("textarea", { rows: 2, placeholder: "Escribe con calma…", "aria-label": "Mensaje" });
   const btn = h("button", { class: "btn", onclick: enviar }, "Enviar");
@@ -342,3 +398,12 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 if (!S.survey.done) { pantalla = "encuesta"; params = { i: 0 }; }
 history.replaceState({ s: pantalla, p: params }, "");
 pintar();
+async function alAbrir() {
+  const cambio = await sincronizar(false);
+  if (cambio) {
+    if (pantalla === "encuesta" && S.survey.done) ir("menu", {}, true);
+    else if (pantalla === "menu") pintar();
+  } else if (pantalla === "menu") pintar();
+}
+alAbrir();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) alAbrir(); });
