@@ -1,4 +1,4 @@
-const CACHE = "ovejita-v7";
+const CACHE = "ovejita-v8";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.json",
   "base.png","bienvenida.png","escuchando.png","acompanando.png","respirando.png",
   "pensando.png","celebrando.png","durmiendo.png","leyendo.png","abrazo.png",

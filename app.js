@@ -12,7 +12,11 @@ const PREGUNTAS = [
   "¿Qué de tu fe te sostiene más?",
   "¿Qué te hace sonreír, aunque sea por un rato?",
   "¿Qué te gustaría que recordara siempre de ti?",
-  "¿Hay algo más que quieras contarme?"
+  "¿Hay algo más que quieras contarme?",
+  "¿Quiénes son tus amistades más cercanas? Cuéntame un poquito de ellas.",
+  "¿Qué haces en tu tiempo libre? ¿Qué hobbies te gustan?",
+  "¿Qué películas o series te gustan?",
+  "¿Qué artistas o canciones escuchas últimamente?"
 ];
 const GUIA = {
   miedo: {
@@ -42,7 +46,7 @@ const GUIA = {
 };
 
 const WORKER_URL = "https://ovejita.vane-r2457.workers.dev";
-const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], cfg: {} });
+const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], notas: [], cfg: {} });
 let S = cargar();
 function cargar() {
   try {
@@ -130,7 +134,9 @@ window.addEventListener("popstate", e => {
   pintar();
 });
 function pintar() {
-  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar, codigo };
+  tecladoActivo = null;
+  if (bloqueado) { $app.replaceChildren(pantallaBloqueo()); window.scrollTo(0, 0); return; }
+  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar, codigo, clave };
   $app.replaceChildren((vistas[pantalla] || menu)());
   window.scrollTo(0, 0);
 }
@@ -152,11 +158,12 @@ function menu() {
       opcion("📖", "Mis citas", "Las que guardaste", () => ir("citas")),
       opcion("🤍", "Necesito una palabra", "Cuando tú quieras", () => ir("guia")),
       opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))),
-    WORKER_URL && h("div", { class: "pie" },
-      S.cfg && S.cfg.code
+    h("div", { class: "pie" },
+      h("button", { class: "btn txt chico", onclick: () => ir("clave") }, tienePin() ? "🔒 Clave activada" : "🔒 Poner clave"),
+      WORKER_URL && (S.cfg && S.cfg.code
         ? h("button", { class: "btn txt chico", onclick: async () => { await sincronizar(true); if (estadoSync === "ok") toast("Todo al día 💜"); pintar(); } },
             estadoSync === "error" ? "Sin sincronizar · reintentar" : "☁ Tus aparatos están conectados")
-        : h("button", { class: "btn txt chico", onclick: () => ir("codigo", { dest: "menu" }) }, "Conectar con mi código")));
+        : h("button", { class: "btn txt chico", onclick: () => ir("codigo", { dest: "menu" }) }, "Conectar con mi código"))));
 }
 
 /* ---------- Encuesta ---------- */
@@ -193,6 +200,11 @@ function sobreti() {
       onclick: () => ir("encuesta", { i }) },
       h("div", { class: "q" }, q),
       ans[i] ? h("div", { class: "a" }, ans[i]) : h("div", { class: "a vacio" }, "Sin responder"))),
+    (S.notas || []).length > 0 && h("div", { class: "notas" },
+      h("h3", {}, "Lo que he ido aprendiendo de ti"),
+      h("p", { class: "suave chico" }, "Puedes borrar lo que no quieras que recuerde."),
+      S.notas.map((n, i) => h("div", { class: "item fila-nota" }, h("span", {}, n),
+        h("button", { class: "mini peligro", onclick: () => { S.notas.splice(i, 1); guardar(); pintar(); } }, "Borrar")))),
     h("div", { class: "pie" },
       h("p", { class: "suave chico" }, "Copia de seguridad (solo si cambias de celular):"),
       h("div", { class: "fila", style: "margin:0" },
@@ -319,7 +331,20 @@ function codigo(dest) {
 }
 
 /* ---------- Hablar con la ovejita ---------- */
-const perfilTexto = () => PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
+const perfilTexto = () => {
+  const r = PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
+  const n = (S.notas || []).length ? "Cosas que ha ido contando en el chat:\n- " + S.notas.join("\n- ") : "";
+  return [n, r].filter(Boolean).join("\n\n");
+};
+function agregarNotas(ns) {
+  S.notas = S.notas || [];
+  (ns || []).forEach(n => {
+    n = String(n).trim().slice(0, 160); if (n.length < 3) return;
+    const k = norm(n); if (S.notas.some(x => norm(x) === k)) return;
+    S.notas.push(n);
+  });
+  if (S.notas.length > 40) S.notas = S.notas.slice(-40);
+}
 function hablar() {
   S.chat = S.chat || []; S.cfg = S.cfg || {};
   if (!WORKER_URL) {
@@ -339,8 +364,12 @@ function hablar() {
   const burbuja = m => h("div", { class: "burbuja " + (m.role === "user" ? "yo" : "ella") }, m.content);
   const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
   const pintarChat = () => {
-    lista.replaceChildren(...(S.chat.length ? S.chat.map(burbuja)
-      : [h("p", { class: "suave centro chico", style: "text-align:center" }, "Cuéntame lo que quieras. Aquí te escucho.")]));
+    const els = S.chat.length ? S.chat.map(burbuja)
+      : [h("p", { class: "suave centro chico", style: "text-align:center" }, "Cuéntame lo que quieras. Aquí te escucho.")];
+    const ult = S.chat[S.chat.length - 1];
+    if (ult && ult.role === "assistant" && Array.isArray(ult.opciones) && ult.opciones.length && !ocupado)
+      els.push(h("div", { class: "opciones" }, ult.opciones.map(o => h("button", { class: "chip", onclick: () => { ta.value = o; enviar(); } }, o))));
+    lista.replaceChildren(...els);
     abajo();
   };
   let ocupado = false;
@@ -356,7 +385,8 @@ function hablar() {
       if (r.status === 401) { S.cfg.code = ""; guardar(); throw new Error("codigo"); }
       if (!r.ok) throw new Error("http");
       const d = await r.json(); if (!d.text) throw new Error("vacio");
-      S.chat.push({ role: "assistant", content: d.text }); guardar();
+      S.chat.push({ role: "assistant", content: d.text, opciones: Array.isArray(d.opciones) ? d.opciones.slice(0, 4) : [] });
+      agregarNotas(d.notas); guardar();
     } catch (e) {
       S.chat.pop(); guardar(); ta.value = t;
       toast(e.message === "codigo" ? "El código no coincide" : "No pude responder ahora. Tu mensaje sigue aquí.");
@@ -396,6 +426,89 @@ function importar(ev) {
   r.readAsText(file); ev.target.value = "";
 }
 
+/* ---------- Clave de la app (solo en este aparato) ---------- */
+const ACT = "ovejita.act";
+let bloqueado = false, tecladoActivo = null, olvidando = false, ultimoOculto = 0, ultimaAct = Date.now();
+const marcar = () => { ultimaAct = Date.now(); try { localStorage.setItem(ACT, String(ultimaAct)); } catch (e) {} };
+const tienePin = () => !!(S.cfg && S.cfg.pin);
+async function hashPin(pin, sal) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + ":" + pin));
+  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function bloquear() { if (!tienePin() || bloqueado) return; bloqueado = true; olvidando = false; pintar(); }
+function teclado(alCompletar) {
+  let v = "";
+  const pts = h("div", { class: "pin-puntos" }, [0, 1, 2, 3].map(() => h("span", { class: "pin-punto" })));
+  const luz = () => Array.from(pts.children).forEach((p, i) => p.classList.toggle("on", i < v.length));
+  const tocar = d => {
+    if (v.length >= 4) return; v += d; luz();
+    if (v.length === 4) { const x = v; setTimeout(async () => { const ok = await alCompletar(x); if (ok !== true) { v = ""; luz(); } }, 120); }
+  };
+  const borrar = () => { v = v.slice(0, -1); luz(); };
+  const tecla = (t, fn) => h("button", { class: "tecla", onclick: fn, "aria-label": t }, t);
+  const api = { tocar, borrar,
+    el: h("div", {}, pts, h("div", { class: "teclado" },
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => tecla(d, () => tocar(d))),
+      h("span"), tecla("0", () => tocar("0")), tecla("⌫", borrar))) };
+  tecladoActivo = api; return api;
+}
+function pantallaBloqueo() {
+  if (olvidando) {
+    const ic = h("input", { type: "text", placeholder: "Tu código de conexión", autocomplete: "off", autocapitalize: "off", "aria-label": "Código" });
+    const ok = async () => {
+      const v = ic.value.trim(); if (!v || !WORKER_URL) return;
+      try {
+        const r = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: v, action: "get" }) });
+        if (r.status === 401) { toast("El código no coincide"); return; }
+        if (!r.ok) throw new Error("http");
+        delete S.cfg.pin; guardar(true); bloqueado = false; olvidando = false; marcar();
+        toast("Quité la clave. Puedes poner otra desde el menú 💜"); pintar();
+      } catch (e) { toast("No pude verificar. Revisa tu señal."); }
+    };
+    return h("section", { class: "pantalla centro" }, oveja("durmiendo", "m"), h("h2", {}, "Olvidé mi clave"),
+      h("p", { class: "suave chico" }, "Escribe tu código de conexión y quito la clave de este aparato."),
+      h("div", { class: "tarjeta" }, ic, h("div", { class: "fila" }, h("button", { class: "btn", onclick: ok }, "Quitar clave"))),
+      h("button", { class: "btn txt chico", onclick: () => { olvidando = false; pintar(); } }, "Volver"));
+  }
+  let fallos = 0;
+  const olv = h("button", { class: "btn txt chico", style: "visibility:hidden", onclick: () => { olvidando = true; pintar(); } }, "Olvidé mi clave");
+  const t = teclado(async pin => {
+    if (await hashPin(pin, S.cfg.pin.s) === S.cfg.pin.h) { bloqueado = false; marcar(); pintar(); return true; }
+    fallos++; toast("Esa no es"); if (fallos >= 3) olv.style.visibility = "visible"; return false;
+  });
+  return h("section", { class: "pantalla centro" }, oveja("durmiendo", "m"), h("h2", {}, "Tu clave"), t.el, olv);
+}
+function clave() {
+  const paso = params.paso || 1;
+  if (tienePin() && !params.cambiar) {
+    return h("section", { class: "pantalla centro" },
+      h("div", { class: "barra", style: "width:100%" }, volver()),
+      oveja("acompanando", "m"), h("h2", {}, "Clave activada"),
+      h("p", { class: "suave chico" }, "Se pide después de 1 minuto sin usar la app (en este aparato)."),
+      h("div", { class: "fila" },
+        h("button", { class: "btn", onclick: () => ir("clave", { cambiar: true }, true) }, "Cambiar clave"),
+        h("button", { class: "btn sec", onclick: () => { delete S.cfg.pin; guardar(true); toast("Clave quitada"); ir("clave", {}, true); } }, "Quitar clave")));
+  }
+  const t = teclado(async pin => {
+    if (paso === 1) { ir("clave", { paso: 2, nuevo: pin, cambiar: params.cambiar }, true); return true; }
+    if (pin !== params.nuevo) { toast("No coinciden. Intenta otra vez."); ir("clave", { paso: 1, cambiar: params.cambiar }, true); return true; }
+    const sal = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    S.cfg = S.cfg || {}; S.cfg.pin = { s: sal, h: await hashPin(pin, sal) }; guardar(true); marcar();
+    toast("Clave lista 🔒"); ir("menu", {}, true); return true;
+  });
+  return h("section", { class: "pantalla centro" },
+    h("div", { class: "barra", style: "width:100%" }, volver()),
+    oveja("acompanando", "m"), h("h2", {}, paso === 1 ? "Elige 4 números" : "Escríbela otra vez"),
+    h("p", { class: "suave chico" }, "Con ella la app se cierra sola si no la usas."), t.el);
+}
+document.addEventListener("keydown", e => {
+  if (!tecladoActivo || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[0-9]$/.test(e.key)) tecladoActivo.tocar(e.key); else if (e.key === "Backspace") tecladoActivo.borrar();
+});
+["pointerdown", "keydown", "scroll", "touchstart"].forEach(ev => document.addEventListener(ev, () => { if (!bloqueado && Date.now() - ultimaAct > 4000) marcar(); }, { passive: true, capture: true }));
+setInterval(() => { if (tienePin() && !bloqueado && !document.hidden && Date.now() - ultimaAct > 300000) bloquear(); }, 15000);
+{ const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
+
 /* ---------- Inicio ---------- */
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 if (!S.survey.done) { pantalla = "encuesta"; params = { i: 0 }; }
@@ -411,4 +524,8 @@ async function alAbrir() {
   } else if (pantalla === "menu") pintar();
 }
 alAbrir();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) alAbrir(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { ultimoOculto = Date.now(); marcar(); return; }
+  if (tienePin() && ultimoOculto && Date.now() - ultimoOculto > 60000) bloquear();
+  alAbrir();
+});
