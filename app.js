@@ -46,7 +46,7 @@ const GUIA = {
 };
 
 const WORKER_URL = "https://ovejita.vane-r2457.workers.dev";
-const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], notas: [], recs: [], cfg: {} });
+const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], notas: [], recs: [], clave: null, cfg: {} });
 let S = cargar();
 function cargar() {
   try {
@@ -487,7 +487,7 @@ function recs() {
 const ACT = "ovejita.act";
 let bloqueado = false, tecladoActivo = null, olvidando = false, ultimoOculto = 0, ultimaAct = Date.now();
 const marcar = () => { ultimaAct = Date.now(); try { localStorage.setItem(ACT, String(ultimaAct)); } catch (e) {} };
-const tienePin = () => !!(S.cfg && S.cfg.pin);
+const tienePin = () => !!(S.clave && S.clave.h);
 async function hashPin(pin, sal) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + ":" + pin));
   return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
@@ -518,7 +518,7 @@ function pantallaBloqueo() {
         const r = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: v, action: "get" }) });
         if (r.status === 401) { toast("El código no coincide"); return; }
         if (!r.ok) throw new Error("http");
-        delete S.cfg.pin; guardar(true); bloqueado = false; olvidando = false; marcar();
+        S.clave = null; S.cfg.code = v; guardar(); bloqueado = false; olvidando = false; marcar();
         toast("Quité la clave. Puedes poner otra desde el menú 💜"); pintar();
       } catch (e) { toast("No pude verificar. Revisa tu señal."); }
     };
@@ -530,7 +530,7 @@ function pantallaBloqueo() {
   let fallos = 0;
   const olv = h("button", { class: "btn txt chico", style: "visibility:hidden", onclick: () => { olvidando = true; pintar(); } }, "Olvidé mi clave");
   const t = teclado(async pin => {
-    if (await hashPin(pin, S.cfg.pin.s) === S.cfg.pin.h) { bloqueado = false; marcar(); pintar(); return true; }
+    if (await hashPin(pin, S.clave.s) === S.clave.h) { bloqueado = false; marcar(); pintar(); return true; }
     fallos++; toast("Esa no es"); if (fallos >= 3) olv.style.visibility = "visible"; return false;
   });
   return h("section", { class: "pantalla centro" }, oveja("durmiendo", "m"), h("h2", {}, "Tu clave"), t.el, olv);
@@ -541,16 +541,16 @@ function clave() {
     return h("section", { class: "pantalla centro" },
       h("div", { class: "barra", style: "width:100%" }, volver()),
       oveja("acompanando", "m"), h("h2", {}, "Clave activada"),
-      h("p", { class: "suave chico" }, "Se pide después de 1 minuto sin usar la app (en este aparato)."),
+      h("p", { class: "suave chico" }, "Se pide después de 1 minuto sin usar la app. Es la misma en todos tus aparatos conectados."),
       h("div", { class: "fila" },
         h("button", { class: "btn", onclick: () => ir("clave", { cambiar: true }, true) }, "Cambiar clave"),
-        h("button", { class: "btn sec", onclick: () => { delete S.cfg.pin; guardar(true); toast("Clave quitada"); ir("clave", {}, true); } }, "Quitar clave")));
+        h("button", { class: "btn sec", onclick: () => { S.clave = null; guardar(); toast("Clave quitada"); ir("clave", {}, true); } }, "Quitar clave")));
   }
   const t = teclado(async pin => {
     if (paso === 1) { ir("clave", { paso: 2, nuevo: pin, cambiar: params.cambiar }, true); return true; }
     if (pin !== params.nuevo) { toast("No coinciden. Intenta otra vez."); ir("clave", { paso: 1, cambiar: params.cambiar }, true); return true; }
     const sal = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    S.cfg = S.cfg || {}; S.cfg.pin = { s: sal, h: await hashPin(pin, sal) }; guardar(true); marcar();
+    S.clave = { s: sal, h: await hashPin(pin, sal) }; guardar(); marcar();
     toast("Clave lista 🔒"); ir("menu", {}, true); return true;
   });
   return h("section", { class: "pantalla centro" },
@@ -571,10 +571,11 @@ const revisarLock = () => {
 setInterval(revisarLock, 5000);
 window.addEventListener("pageshow", revisarLock);
 window.addEventListener("focus", revisarLock);
+if (S.cfg && S.cfg.pin && !S.clave) { S.clave = S.cfg.pin; delete S.cfg.pin; guardar(); }
 { const a = Number(localStorage.getItem(ACT) || 0); if (tienePin() && (!a || Date.now() - a > 60000)) bloqueado = true; }
 
 /* ---------- Inicio ---------- */
-const VERSION = "v12";
+const VERSION = "v13";
 let recargado = false;
 const hubo = "serviceWorker" in navigator && !!navigator.serviceWorker.controller;
 function buscarActualizacion() { if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); }
