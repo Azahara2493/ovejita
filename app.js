@@ -333,6 +333,9 @@ function hablar() {
   const lista = h("div", { class: "chat" });
   const ta = h("textarea", { rows: 2, placeholder: "Escribe con calma…", "aria-label": "Mensaje" });
   const btn = h("button", { class: "btn", onclick: enviar }, "Enviar");
+  ta.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); enviar(); }
+  });
   const burbuja = m => h("div", { class: "burbuja " + (m.role === "user" ? "yo" : "ella") }, m.content);
   const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
   const pintarChat = () => {
