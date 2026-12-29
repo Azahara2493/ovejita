@@ -41,7 +41,7 @@ const GUIA = {
   }
 };
 
-const WORKER_URL = ""; // se completa al conectar el intermediario
+const WORKER_URL = "https://ovejita.vane-r2457.workers.dev";
 const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], cfg: {} });
 let S = cargar();
 function cargar() {
