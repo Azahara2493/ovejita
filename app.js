@@ -41,7 +41,8 @@ const GUIA = {
   }
 };
 
-const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {} });
+const WORKER_URL = ""; // se completa al conectar el intermediario
+const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], cfg: {} });
 let S = cargar();
 function cargar() {
   try {
@@ -93,7 +94,7 @@ window.addEventListener("popstate", e => {
   pintar();
 });
 function pintar() {
-  const vistas = { menu, encuesta, sobreti, guia, resultado, citas };
+  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar };
   $app.replaceChildren((vistas[pantalla] || menu)());
   window.scrollTo(0, 0);
 }
@@ -111,6 +112,7 @@ function menu() {
     h("h1", {}, n ? "Hola, " + n : "Hola"),
     h("p", { class: "suave" }, "Aquí estoy."),
     h("div", { class: "menu" },
+      opcion("💬", "Hablar con la ovejita", "Aquí te escucho", () => ir("hablar")),
       opcion("📖", "Mis citas", "Las que guardaste", () => ir("citas")),
       opcion("🤍", "Necesito una palabra", "Cuando tú quieras", () => ir("guia")),
       opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))));
@@ -250,11 +252,73 @@ function itemCita(c) {
   return caja;
 }
 
+
+/* ---------- Hablar con la ovejita ---------- */
+const perfilTexto = () => PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
+function hablar() {
+  S.chat = S.chat || []; S.cfg = S.cfg || {};
+  if (!WORKER_URL) {
+    return h("section", { class: "pantalla centro" },
+      h("div", { class: "barra", style: "width:100%" }, volver()),
+      oveja("durmiendo", "m"),
+      h("h2", {}, "Todavía no estoy conectada"),
+      h("p", { class: "suave" }, "Falta un último paso para que pueda responderte. Ya casi."));
+  }
+  if (!S.cfg.code) {
+    const ic = h("input", { type: "text", placeholder: "Tu código", autocomplete: "off", "aria-label": "Código" });
+    const ok = () => { const v = ic.value.trim(); if (!v) return; S.cfg.code = v; guardar(); pintar(); };
+    return h("section", { class: "pantalla centro" },
+      h("div", { class: "barra", style: "width:100%" }, volver()),
+      oveja("acompanando", "m"),
+      h("h2", {}, "Tu código"),
+      h("p", { class: "suave chico" }, "Lo escribes una sola vez en este celular."),
+      h("div", { class: "tarjeta" }, ic, h("div", { class: "fila" }, h("button", { class: "btn", onclick: ok }, "Guardar"))));
+  }
+  const lista = h("div", { class: "chat" });
+  const ta = h("textarea", { rows: 2, placeholder: "Escribe con calma…", "aria-label": "Mensaje" });
+  const btn = h("button", { class: "btn", onclick: enviar }, "Enviar");
+  const burbuja = m => h("div", { class: "burbuja " + (m.role === "user" ? "yo" : "ella") }, m.content);
+  const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
+  const pintarChat = () => {
+    lista.replaceChildren(...(S.chat.length ? S.chat.map(burbuja)
+      : [h("p", { class: "suave centro chico", style: "text-align:center" }, "Cuéntame lo que quieras. Aquí te escucho.")]));
+    abajo();
+  };
+  let ocupado = false;
+  async function enviar() {
+    const t = ta.value.trim(); if (!t || ocupado) return;
+    if (!navigator.onLine) { toast("No hay señal. Tu mensaje se queda aquí."); return; }
+    ocupado = true; btn.disabled = true;
+    S.chat.push({ role: "user", content: t }); guardar(); ta.value = ""; pintarChat();
+    lista.append(h("div", { class: "burbuja ella pensando" }, "…")); abajo();
+    try {
+      const r = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: S.cfg.code, messages: S.chat.slice(-20), perfil: perfilTexto() }) });
+      if (r.status === 401) { S.cfg.code = ""; guardar(); throw new Error("codigo"); }
+      if (!r.ok) throw new Error("http");
+      const d = await r.json(); if (!d.text) throw new Error("vacio");
+      S.chat.push({ role: "assistant", content: d.text }); guardar();
+    } catch (e) {
+      S.chat.pop(); guardar(); ta.value = t;
+      toast(e.message === "codigo" ? "El código no coincide" : "No pude responder ahora. Tu mensaje sigue aquí.");
+      if (e.message === "codigo") { pintar(); return; }
+    }
+    ocupado = false; btn.disabled = false; pintarChat();
+  }
+  const nueva = () => { if (!S.chat.length) return; S.chat = []; guardar(); pintarChat(); toast("Conversación nueva"); };
+  setTimeout(pintarChat, 0);
+  return h("section", { class: "pantalla" },
+    h("div", { class: "barra" }, volver(), h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
+    h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
+    lista,
+    h("div", { class: "compositor" }, ta, btn));
+}
+
 /* ---------- Respaldo ---------- */
 function exportar() {
   const f = new Date(); const p = n => String(n).padStart(2, "0");
   const nombreArchivo = `ovejita-respaldo-${f.getFullYear()}-${p(f.getMonth() + 1)}-${p(f.getDate())}.json`;
-  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(Object.assign({}, S, { cfg: {} }), null, 2)], { type: "application/json" });
   const a = h("a", { href: URL.createObjectURL(blob), download: nombreArchivo });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -267,7 +331,7 @@ function importar(ev) {
     try {
       const d = JSON.parse(r.result);
       if (!d || !d.survey || !Array.isArray(d.citas)) throw 0;
-      S = Object.assign(vacio(), d); guardar(); toast("Respaldo restaurado 💜"); ir("menu", {}, true);
+      const cfg = S.cfg; S = Object.assign(vacio(), d, { cfg }); guardar(); toast("Respaldo restaurado 💜"); ir("menu", {}, true);
     } catch (e) { toast("Ese archivo no parece un respaldo"); }
   };
   r.readAsText(file); ev.target.value = "";
