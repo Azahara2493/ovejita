@@ -401,8 +401,10 @@ pintar();
 async function alAbrir() {
   const cambio = await sincronizar(false);
   if (cambio) {
+    const ae = document.activeElement, escribiendo = ae && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT");
     if (pantalla === "encuesta" && S.survey.done) ir("menu", {}, true);
-    else if (pantalla === "menu") pintar();
+    else if (pantalla === "codigo") ir("menu", {}, true);
+    else if (!escribiendo) { const y = window.scrollY; pintar(); window.scrollTo(0, y); }
   } else if (pantalla === "menu") pintar();
 }
 alAbrir();
