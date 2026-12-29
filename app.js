@@ -46,7 +46,7 @@ const GUIA = {
 };
 
 const WORKER_URL = "https://ovejita.vane-r2457.workers.dev";
-const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], notas: [], cfg: {} });
+const vacio = () => ({ survey: { done: false, answers: [] }, citas: [], vistos: {}, chat: [], notas: [], recs: [], cfg: {} });
 let S = cargar();
 function cargar() {
   try {
@@ -136,7 +136,7 @@ window.addEventListener("popstate", e => {
 function pintar() {
   tecladoActivo = null;
   if (bloqueado) { $app.replaceChildren(pantallaBloqueo()); window.scrollTo(0, 0); return; }
-  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar, codigo, clave };
+  const vistas = { menu, encuesta, sobreti, guia, resultado, citas, hablar, codigo, clave, recs };
   $app.replaceChildren((vistas[pantalla] || menu)());
   window.scrollTo(0, 0);
 }
@@ -156,6 +156,7 @@ function menu() {
     h("div", { class: "menu" },
       opcion("💬", "Hablar con la ovejita", "Aquí te escucho", () => ir("hablar")),
       opcion("📖", "Mis citas", "Las que guardaste", () => ir("citas")),
+      opcion("⭐", "Recomendaciones", "Pelis, música y libros", () => ir("recs")),
       opcion("🤍", "Necesito una palabra", "Cuando tú quieras", () => ir("guia")),
       opcion("🐑", "Sobre ti", "Lo que me has contado", () => ir("sobreti"))),
     h("div", { class: "pie" },
@@ -334,7 +335,7 @@ function codigo(dest) {
 const perfilTexto = () => {
   const r = PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
   const n = (S.notas || []).length ? "Cosas que ha ido contando en el chat:\n- " + S.notas.join("\n- ") : "";
-  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno.";
+  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú.";
   return [est, n, r].filter(Boolean).join("\n\n");
 };
 function agregarNotas(ns) {
@@ -393,6 +394,8 @@ function hablar() {
       if (r.status === 401) { S.cfg.code = ""; guardar(); throw new Error("codigo"); }
       if (!r.ok) throw new Error("http");
       const d = await r.json(); if (!d.text) throw new Error("vacio");
+      const gu = extraerRecs(d.text); d.text = gu.texto || d.text;
+      if (gu.n) toast("Guardé " + (gu.n === 1 ? "1 recomendación" : gu.n + " recomendaciones") + " ⭐");
       S.chat.push({ role: "assistant", content: d.text, opciones: Array.isArray(d.opciones) ? d.opciones.slice(0, 4) : [] });
       agregarNotas(d.notas); guardar();
     } catch (e) {
@@ -432,6 +435,50 @@ function importar(ev) {
     } catch (e) { toast("Ese archivo no parece un respaldo"); }
   };
   r.readAsText(file); ev.target.value = "";
+}
+
+/* ---------- Recomendaciones ---------- */
+const TIPOS = { peliculas: ["🎬", "Películas", "Ya la vi"], musica: ["🎵", "Música", "Ya la escuché"], libros: ["📚", "Libros", "Ya lo leí"] };
+function tipoRec(t) {
+  t = norm(t || "");
+  if (/peli|cine|serie|film/.test(t)) return "peliculas";
+  if (/mus|cancion|disco|artista|album|banda/.test(t)) return "musica";
+  if (/libro|lectura/.test(t)) return "libros";
+  return "";
+}
+function agregarRec(tipo, titulo, nota) {
+  S.recs = S.recs || []; titulo = String(titulo || "").trim().slice(0, 120); if (!tipo || titulo.length < 2) return false;
+  if (S.recs.some(r => r.tipo === tipo && norm(r.titulo) === norm(titulo))) return false;
+  S.recs.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo, titulo, nota: String(nota || "").trim().slice(0, 200), hecho: false });
+  if (S.recs.length > 300) S.recs = S.recs.slice(0, 300);
+  return true;
+}
+function extraerRecs(texto) {
+  let n = 0;
+  const limpio = String(texto || "").replace(/<<guardar:\s*([^>]{3,300})>>/gi, (_, x) => {
+    const p = x.split("|").map(v => v.trim()); if (agregarRec(tipoRec(p[0]), p[1], p[2])) n++; return "";
+  }).replace(/\n{3,}/g, "\n\n").trim();
+  return { texto: limpio, n };
+}
+function recs() {
+  const tab = TIPOS[params.tab] ? params.tab : "peliculas";
+  const lista = (S.recs || []).filter(r => r.tipo === tab);
+  const ti = h("input", { type: "text", placeholder: "Título", "aria-label": "Título", maxlength: 120 });
+  const no = h("input", { type: "text", placeholder: "Nota (opcional)", "aria-label": "Nota", maxlength: 200 });
+  const add = () => { if (agregarRec(tab, ti.value, no.value)) { guardar(); toast("Guardado ⭐"); pintar(); } else toast("Escribe un título nuevo"); };
+  return h("section", { class: "pantalla" },
+    h("div", { class: "barra" }, volver()),
+    h("div", { class: "centro", style: "display:flex;flex-direction:column;align-items:center" }, oveja("leyendo", "m"), h("h2", {}, "Recomendaciones")),
+    h("div", { class: "emo-tabs rec-tabs" }, Object.keys(TIPOS).map(k =>
+      h("button", { class: "chip" + (k === tab ? " on" : ""), onclick: () => ir("recs", { tab: k }, true) }, TIPOS[k][0] + " " + TIPOS[k][1]))),
+    lista.length ? lista.map(r => h("div", { class: "item rec" + (r.hecho ? " hecho" : "") },
+      h("div", { class: "ref" }, r.titulo), r.nota && h("p", { class: "nota" }, r.nota),
+      h("div", { class: "acciones" },
+        h("button", { class: "mini", onclick: () => { r.hecho = !r.hecho; guardar(); pintar(); } }, r.hecho ? "↩ Pendiente" : "✓ " + TIPOS[tab][2]),
+        h("button", { class: "mini peligro", onclick: () => { S.recs = S.recs.filter(x => x.id !== r.id); guardar(); pintar(); } }, "Borrar"))))
+      : h("p", { class: "suave centro chico", style: "text-align:center" }, "Aún no hay nada aquí. Pídele a la ovejita que te guarde una recomendación, o agrégala tú."),
+    h("div", { class: "tarjeta" }, h("p", { class: "suave chico", style: "margin:0 0 8px" }, "Agregar a " + TIPOS[tab][1].toLowerCase()), ti, no,
+      h("div", { class: "fila" }, h("button", { class: "btn", onclick: add }, "Agregar"))));
 }
 
 /* ---------- Clave de la app (solo en este aparato) ---------- */

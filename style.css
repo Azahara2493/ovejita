@@ -133,3 +133,8 @@ textarea::placeholder,input::placeholder{color:#a99bd0}
 .emo-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
 .emo-b{font-size:24px;background:none;border:0;border-radius:10px;padding:6px 0;cursor:pointer}
 .emo-b:active{background:var(--borde)}
+
+.rec-tabs{flex-wrap:wrap;margin:6px 0 14px}
+.chip.on{background:var(--lila);color:#fff}
+.item.rec.hecho .ref{text-decoration:line-through;opacity:.6}
+.tarjeta input{display:block;width:100%;margin-bottom:8px}
