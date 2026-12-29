@@ -334,7 +334,8 @@ function codigo(dest) {
 const perfilTexto = () => {
   const r = PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
   const n = (S.notas || []).length ? "Cosas que ha ido contando en el chat:\n- " + S.notas.join("\n- ") : "";
-  return [n, r].filter(Boolean).join("\n\n");
+  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno.";
+  return [est, n, r].filter(Boolean).join("\n\n");
 };
 function agregarNotas(ns) {
   S.notas = S.notas || [];
@@ -372,6 +373,13 @@ function hablar() {
     lista.replaceChildren(...els);
     abajo();
   };
+  const EMO = { "😊": "😊 😄 😂 🥹 🥰 😍 😘 😌 😴 😢 😭 😔 😡 🤗 🙂 😅 🥺 🤔 😎 🙃", "💜": "💜 🤍 💖 💗 💕 🩷 💙 💚 💛 🧡 ❤️ 🩵 ✨ 🌸", "🙏": "🙏 🤝 👍 👏 🙌 💪 🫶 🫂 👋 ✌️ 👀 🎉", "🐑": "🐑 🐶 🐱 🌈 ☀️ 🌙 ⭐ 🌷 🌻 🍀 🌧️ 🦋", "☕": "☕ 🍫 🍰 🍕 🍿 🎬 🎵 🎧 📖 🛌 🧸 🎁" };
+  const panel = h("div", { class: "emojis", hidden: true });
+  const cuerpo = h("div", { class: "emo-grid" });
+  const poner = k => cuerpo.replaceChildren(...EMO[k].split(" ").map(e => h("button", { class: "emo-b", type: "button", onclick: () => { ta.setRangeText(e, ta.selectionStart, ta.selectionEnd, "end"); ta.focus(); } }, e)));
+  const tabs = h("div", { class: "emo-tabs" }, Object.keys(EMO).map(k => h("button", { class: "emo-t", type: "button", onclick: () => poner(k) }, k)));
+  panel.append(tabs, cuerpo); poner("😊");
+  const emBtn = h("button", { class: "btn sec emo-abrir", type: "button", "aria-label": "Emojis", onclick: () => { panel.hidden = !panel.hidden; } }, "😊");
   let ocupado = false;
   async function enviar() {
     const t = ta.value.trim(); if (!t || ocupado) return;
@@ -400,7 +408,7 @@ function hablar() {
     h("div", { class: "barra" }, volver(), h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
     h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
     lista,
-    h("div", { class: "compositor" }, ta, btn));
+    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, emBtn, ta, btn)));
 }
 
 /* ---------- Respaldo ---------- */

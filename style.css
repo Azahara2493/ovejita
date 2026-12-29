@@ -122,3 +122,14 @@ textarea::placeholder,input::placeholder{color:#a99bd0}
 .tecla:active{transform:translateY(3px);box-shadow:0 1px 0 #cdbff066}
 .notas{margin-top:18px}
 .fila-nota{display:flex;gap:10px;align-items:center;justify-content:space-between}
+
+.compositor-w{position:sticky;bottom:0;background:var(--bg)}
+.compositor{position:static}
+.emo-abrir{padding:10px 12px;font-size:20px}
+.emojis{border:2px solid var(--borde);background:var(--blanco);border-radius:20px;padding:8px;margin:6px 0 2px}
+.emojis[hidden]{display:none}
+.emo-tabs{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.emo-t{font-size:20px;border:2px solid var(--borde);background:var(--bg);border-radius:12px;padding:4px 10px;cursor:pointer}
+.emo-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.emo-b{font-size:24px;background:none;border:0;border-radius:10px;padding:6px 0;cursor:pointer}
+.emo-b:active{background:var(--borde)}
