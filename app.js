@@ -368,7 +368,7 @@ function hablar() {
   ta.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); enviar(); }
   });
-  const burbuja = m => h("div", { class: m.role === "user" ? "burbuja yo" : "burbuja ella" }, m.content);
+  const burbuja = m => h("div", { class: m.role === "user" ? "burbuja yo" : "burbuja ella" }, m.content, m.aviso ? h("div", { style: "font-size:11px;opacity:.65;margin-top:6px;word-break:break-all" }, "⚠ búsqueda: " + m.aviso) : "");
   const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
   const pintarChat = () => {
     const els = S.chat.length ? S.chat.map(burbuja)
@@ -403,7 +403,7 @@ function hablar() {
       const gu = extraerRecs(d.text); d.text = gu.texto || d.text;
       if (gu.nc) toast("Guardé " + (gu.nc === 1 ? "1 cita" : gu.nc + " citas") + " en Mis citas 📖");
       else if (gu.n) toast("Guardé " + (gu.n === 1 ? "1 recomendación" : gu.n + " recomendaciones") + " ⭐");
-      S.chat.push({ role: "assistant", content: d.text, opciones: Array.isArray(d.opciones) ? d.opciones.slice(0, 4) : [] });
+      S.chat.push({ role: "assistant", content: d.text, opciones: Array.isArray(d.opciones) ? d.opciones.slice(0, 4) : [], aviso: d.aviso ? String(d.aviso).slice(0, 160) : "" });
       agregarNotas(d.notas); guardar();
     } catch (e) {
       S.chat.pop(); guardar(); ta.value = t;
