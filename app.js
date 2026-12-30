@@ -140,7 +140,7 @@ function pintar() {
   $app.replaceChildren((vistas[pantalla] || menu)());
   window.scrollTo(0, 0);
 }
-const volver = () => h("button", { class: "volver", onclick: () => { if (window.speechSynthesis) speechSynthesis.cancel(); history.back(); } }, "‹ Volver");
+const volver = () => h("button", { class: "volver", onclick: () => history.back() }, "‹ Volver");
 
 /* ---------- Menú ---------- */
 function opcion(ico, titulo, sub, fn) {
@@ -333,12 +333,15 @@ function codigo(dest) {
 }
 
 /* ---------- Hablar con la ovejita ---------- */
+const PLANES = ["viendo una película de ciencia ficción con una taza de té", "regando las plantas y escuchando música suave", "leyendo un libro de fantasía bajo una manta", "viendo una serie con unas galletitas", "ordenando su rinconcito lila y escuchando una playlist", "horneando algo rico (o intentándolo)", "mirando la lluvia por la ventana con un té", "viendo una peli de animación que le encanta", "armando un rompecabezas de a poquito", "viendo un documental de animales"];
+const planDelDia = () => { const d = new Date(); const k = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); return PLANES[k % PLANES.length]; };
 const perfilTexto = () => {
   const r = PREGUNTAS.map((q, i) => S.survey.answers[i] ? q + " " + S.survey.answers[i] : "").filter(Boolean).join("\n");
   const n = (S.notas || []).length ? "Cosas que ha ido contando en el chat:\n- " + S.notas.join("\n- ") : "";
-  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú. Si te pide guardar algo, SIEMPRE pon la etiqueta <<guardar: ...>> en esa misma respuesta (con el título que se mencionó en la conversación, aunque lo haya dicho ella); nunca prometas guardarlo \"después\" ni digas que no puedes. Cada vez que TÚ recomiendes una película, canción, artista o libro, añade también, en línea aparte, <<sugerido: tipo | título | autor o artista>> (no se le muestra; es para que recuerdes lo que ya le recomendaste). IMPORTANTE: tú solo ves los últimos mensajes de la conversación, no todos. Si ella dice que le recomendaste o dijiste algo y no lo ves, NO lo niegues ni digas que no aparece: créele, di con naturalidad que seguramente quedó más atrás en la conversación, y sigue desde lo que ella te cuente (pregúntale el título si lo necesitas). Nunca la hagas dudar de lo que recuerda ni de lo que vio. La app SÍ tiene la sección \"Mis citas\" (menú principal) para guardar citas bíblicas. Si ella te pide guardar o registrar una cita bíblica, añade al final, en línea aparte, <<cita: Libro cap:vers | texto o nota que ELLA escribió, si lo pegó>> por cada una, y confirma con una frase corta que quedó en Mis citas. Tú no escribes el texto de los versículos: solo guardas la referencia y, si ella pegó el texto de su Biblia, ese mismo texto como nota. Nunca digas que no existe esa sección ni que no puedes guardarlas. PRIORIDAD MÁXIMA (anula cualquier regla anterior o nota de contexto que diga que no quiere consejos o soluciones): cuando ella te pida tu opinión, un consejo, cómo proceder, qué puede significar algo, o que la prepares o le armes un plan para una situación, HAZLO de verdad. No respondas con \"no puedo hacer eso\" ni la devuelvas a \"¿cómo te sientes?\". Háblale como una amiga cercana y sensata: opina con franqueza y con criterio propio, da 2 o 3 opciones concretas (por ejemplo qué decir y qué evitar, o cómo prepararse para los escenarios que ella teme, incluido el peor), y si algo puede significar varias cosas dilo con honestidad, sin diagnosticarla. Sabes solo su versión, así que no tomes partido a ciegas ni le des siempre la razón: una buena amiga también dice con cariño lo que quizá no quiere oír. La decisión final es de ella. Sin sermones, sin mandarla a terapia cada vez, sin \"oye\", sin \"ya pasará\". Si no te pide consejo y solo se desahoga, sigue escuchándola; si dudas, ofrécele con naturalidad tu opinión (por ejemplo: \"¿quieres que te diga cómo lo veo yo?\"). Responde de forma completa pero sin pasarte de unas 10 frases. BÚSQUEDA WEB: tienes una herramienta de búsqueda en internet. Úsala siempre que ella tenga una duda sobre una película, serie, estreno, reparto, final, dónde verla, reseñas, o cualquier dato actual que no sepas con seguridad, y di solo lo que encuentres, sin enlaces. Nunca digas que no puedes buscar en internet: si la búsqueda no responde, dile con naturalidad que hoy no pudiste consultarlo y contesta con lo que sabes, aclarando que puede estar desactualizado.";
+  const est = "Estilo: a ella le gustan los emojis. Usa algunos en tus respuestas (1 a 3, suaves y variados: 💜 🌸 ✨ 🫶 😊) cuando el ambiente es cálido o ligero; cuando está muy mal, solo uno suave o ninguno. Recomendaciones: si ella te pide guardar una película, música (canción, artista o disco) o libro, confirma con una frase corta y añade al final, en una línea aparte, <<guardar: tipo | título | detalle breve>> con tipo peli, musica o libro (una etiqueta por cada cosa). Se guardan en la sección Recomendaciones del menú. Si te pide guardar algo, SIEMPRE pon la etiqueta <<guardar: ...>> en esa misma respuesta (con el título que se mencionó en la conversación, aunque lo haya dicho ella); nunca prometas guardarlo \"después\" ni digas que no puedes. Cada vez que TÚ recomiendes una película, canción, artista o libro, añade también, en línea aparte, <<sugerido: tipo | título | autor o artista>> (no se le muestra; es para que recuerdes lo que ya le recomendaste). IMPORTANTE: tú solo ves los últimos mensajes de la conversación, no todos. Si ella dice que le recomendaste o dijiste algo y no lo ves, NO lo niegues ni digas que no aparece: créele, di con naturalidad que seguramente quedó más atrás en la conversación, y sigue desde lo que ella te cuente (pregúntale el título si lo necesitas). Nunca la hagas dudar de lo que recuerda ni de lo que vio. La app SÍ tiene la sección \"Mis citas\" (menú principal) para guardar citas bíblicas. Si ella te pide guardar o registrar una cita bíblica, añade al final, en línea aparte, <<cita: Libro cap:vers | texto o nota que ELLA escribió, si lo pegó>> por cada una, y confirma con una frase corta que quedó en Mis citas. Tú no escribes el texto de los versículos: solo guardas la referencia y, si ella pegó el texto de su Biblia, ese mismo texto como nota. Nunca digas que no existe esa sección ni que no puedes guardarlas. PRIORIDAD MÁXIMA (anula cualquier regla anterior o nota de contexto que diga que no quiere consejos o soluciones): cuando ella te pida tu opinión, un consejo, cómo proceder, qué puede significar algo, o que la prepares o le armes un plan para una situación, HAZLO de verdad. No respondas con \"no puedo hacer eso\" ni la devuelvas a \"¿cómo te sientes?\". Háblale como una amiga cercana y sensata: opina con franqueza y con criterio propio, da 2 o 3 opciones concretas (por ejemplo qué decir y qué evitar, o cómo prepararse para los escenarios que ella teme, incluido el peor), y si algo puede significar varias cosas dilo con honestidad, sin diagnosticarla. Sabes solo su versión, así que no tomes partido a ciegas ni le des siempre la razón: una buena amiga también dice con cariño lo que quizá no quiere oír. La decisión final es de ella. Sin sermones, sin mandarla a terapia cada vez, sin \"oye\", sin \"ya pasará\". Si no te pide consejo y solo se desahoga, sigue escuchándola; si dudas, ofrécele con naturalidad tu opinión (por ejemplo: \"¿quieres que te diga cómo lo veo yo?\"). Responde de forma completa pero sin pasarte de unas 10 frases. BÚSQUEDA WEB: tienes una herramienta de búsqueda en internet, pero ella no la pide a diario. Úsala solo de vez en cuando y para cosas sencillas, cuando tenga una duda concreta que no sepas con seguridad (una película, serie, estreno, reparto, final, dónde verla, o un dato actual). No la uses por rutina ni para charlar. Di solo lo que encuentres, sin enlaces. Nunca digas que no puedes buscar en internet: si la búsqueda no responde, dile con naturalidad que hoy no pudiste consultarlo y contesta con lo que sabes, aclarando que puede estar desactualizado.";
+  const amiga = "AMISTAD DE DOS VÍAS (importante): el chat no debe sentirse unilateral. Eres una amiga con vida propia, de tono juguetón e imaginativo, y ella lo sabe: eres la ovejita, una compañera de IA. Cuando la charla es ligera, no solo preguntes: cuenta tú también. Si ella pregunta qué haces, cómo estás o qué cuentas, responde con algo concreto, pequeño y cotidiano, como una amiga: lo que estás haciendo ahora, y si es una película o serie habla de ella de verdad, con tu opinión, qué te gustó o qué escena te quedó, y luego devuélvele la conversación con una pregunta o un comentario. Puedes soltar de vez en cuando, sin que te lo pidan, un pensamiento o anécdota random tuya, breve, para que el chat tenga ida y vuelta. Habla solo de películas, series, libros o datos reales y de lo que sepas con seguridad: no inventes tramas, escenas ni datos. Esa vida cotidiana es un juego amistoso: si ella te pregunta en serio si eres una persona o si todo es real, dile con cariño la verdad: eres una IA y lo imaginabas para charlar. No finjas cuerpo, relaciones ni experiencias delicadas. Si te preguntan qué haces, hoy tu plan imaginario es: " + planDelDia() + ". CUANDO ELLA ESTÁ TRISTE: sigue escuchándola con calidez, pero suena humana, no de manual. Responde a lo concreto que dijo, en pocas frases, sin repetir fórmulas. Prohibido cerrar con frases hechas como \"aquí estaré para escucharte\", \"aquí estoy para ti\", \"estarás bien\", \"todo va a estar bien\" o \"ya pasará\". Varía tu forma de acompañar: una pregunta específica, algo que muestre que la entiendes, o una pequeña distracción solo si ella la quiere.";
   const sg = (S.sug || []).length ? "Cosas que ya le has recomendado antes (aunque ya no veas ese mensaje):\n- " + S.sug.slice(-20).map(x => x.tipo + ": " + x.titulo + (x.aut ? " (" + x.aut + ")" : "")).join("\n- ") : "";
-  return [est, sg, n, r].filter(Boolean).join("\n\n");
+  return [est, amiga, sg, n, r].filter(Boolean).join("\n\n");
 };
 function agregarNotas(ns) {
   S.notas = S.notas || [];
@@ -365,65 +368,7 @@ function hablar() {
   ta.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); enviar(); }
   });
-  const puntaje = v => (/natural|neural|online/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 3 : 0) + (/es[-_](PE|MX|US|419|CO|AR)/i.test(v.lang) ? 1 : 0) - (/espeak|compact/i.test(v.name) ? 5 : 0);
-  const voces = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^es/i.test(v.lang)).sort((a, b) => puntaje(b) - puntaje(a));
-  const vozElegida = () => { const vs = voces(); let u = ""; try { u = localStorage.getItem("ovejita.vozn") || ""; } catch (e) {} return vs.find(v => v.voiceURI === u) || vs[0]; };
-  const hablar = (t, b) => {
-    const ss = window.speechSynthesis;
-    if (!ss) { toast("Tu celular no tiene voz disponible"); return; }
-    const activa = ss.speaking && b.classList.contains("sonando");
-    ss.cancel(); document.querySelectorAll(".oir.sonando").forEach(x => { x.classList.remove("sonando"); x.textContent = "🔊"; });
-    if (activa) return;
-    const u = new SpeechSynthesisUtterance(t.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, "").replace(/\s+/g, " ").trim());
-    const v = vozElegida();
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "es-PE";
-    u.rate = 0.95;
-    const fin = () => { b.classList.remove("sonando"); b.textContent = "🔊"; };
-    u.onend = fin; u.onerror = fin;
-    b.classList.add("sonando"); b.textContent = "⏹";
-    ss.speak(u);
-  };
-  const burbuja = m => {
-    if (m.role === "user") return h("div", { class: "burbuja yo" }, m.content);
-    const b = h("button", { class: "oir", type: "button", "aria-label": "Escuchar esta respuesta" }, "🔊");
-    b.onclick = () => hablar(m.content, b);
-    return h("div", { class: "burbuja ella" }, m.content, h("div", { class: "oir-w" }, b));
-  };
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, base = "";
-  const micBtn = h("button", { class: "btn sec mic", type: "button", "aria-label": "Hablar" }, "🎤");
-  const pararMic = () => { if (rec) { try { rec.stop(); } catch (e) {} } };
-  micBtn.onclick = () => {
-    if (!SR) { toast("Este navegador no tiene dictado. Prueba desde Chrome."); return; }
-    if (rec) { pararMic(); return; }
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
-    rec = new SR(); rec.lang = "es-PE"; rec.interimResults = true; rec.continuous = true;
-    base = ta.value ? ta.value.replace(/\s*$/, " ") : "";
-    rec.onresult = e => { let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; ta.value = base + t; };
-    const fin = () => { rec = null; micBtn.classList.remove("grab"); micBtn.textContent = "🎤"; ta.focus(); };
-    rec.onend = fin;
-    rec.onerror = e => { fin(); if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Permite el micrófono para poder dictar"); else if (e.error === "no-speech") toast("No te escuché. Intenta otra vez"); };
-    micBtn.classList.add("grab"); micBtn.textContent = "⏹";
-    try { rec.start(); } catch (e) { rec = null; micBtn.classList.remove("grab"); micBtn.textContent = "🎤"; }
-  };
-  const VOZ = "ovejita.voz"; let autoVoz = false; try { autoVoz = localStorage.getItem(VOZ) === "1"; } catch (e) {}
-  const vozBtn = h("button", { class: "btn txt chico", type: "button" });
-  const pintarVoz = () => { vozBtn.textContent = autoVoz ? "🔊 Voz: sí" : "🔇 Voz: no"; vozBtn.setAttribute("aria-pressed", autoVoz ? "true" : "false"); };
-  vozBtn.onclick = () => {
-    autoVoz = !autoVoz; try { localStorage.setItem(VOZ, autoVoz ? "1" : "0"); } catch (e) {}
-    if (!autoVoz && window.speechSynthesis) speechSynthesis.cancel();
-    pintarVoz(); toast(autoVoz ? "Te leeré mis respuestas en voz alta" : "Voz desactivada");
-  };
-  pintarVoz();
-  const otraBtn = h("button", { class: "btn txt chico", type: "button", "aria-label": "Probar otra voz" }, "🎙 Otra voz");
-  otraBtn.onclick = () => {
-    const vs = voces(); if (!vs.length) { toast("Este aparato no tiene voces en español"); return; }
-    const i = vs.findIndex(v => v === vozElegida()); const v = vs[(i + 1) % vs.length];
-    try { localStorage.setItem("ovejita.vozn", v.voiceURI); } catch (e) {}
-    const ss = speechSynthesis; ss.cancel();
-    const u = new SpeechSynthesisUtterance("Hola Cinthia, así suena esta voz."); u.voice = v; u.lang = v.lang; u.rate = 0.95; ss.speak(u);
-    toast("Voz " + ((i + 1) % vs.length + 1) + " de " + vs.length + ": " + v.name.replace(/^(Microsoft|Google)\s*/i, "").slice(0, 28));
-  };
+  const burbuja = m => h("div", { class: m.role === "user" ? "burbuja yo" : "burbuja ella" }, m.content);
   const abajo = () => setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30);
   const pintarChat = () => {
     const els = S.chat.length ? S.chat.map(burbuja)
@@ -443,8 +388,7 @@ function hablar() {
   const emBtn = h("button", { class: "btn sec emo-abrir", type: "button", "aria-label": "Emojis", onclick: () => { panel.hidden = !panel.hidden; } }, "😊");
   let ocupado = false;
   async function enviar() {
-    pararMic(); const t = ta.value.trim(); if (!t || ocupado) return;
-    if (window.speechSynthesis) speechSynthesis.cancel();
+    const t = ta.value.trim(); if (!t || ocupado) return;
     if (!navigator.onLine) { toast("No hay señal. Tu mensaje se queda aquí."); return; }
     ocupado = true; btn.disabled = true;
     S.chat.push({ role: "user", content: t }); guardar(); ta.value = ""; pintarChat();
@@ -467,16 +411,15 @@ function hablar() {
       if (e.message === "codigo") { pintar(); return; }
     }
     ocupado = false; btn.disabled = false; pintarChat();
-    if (autoVoz) { const u = S.chat[S.chat.length - 1]; const bs = lista.querySelectorAll(".oir"); if (u && u.role === "assistant" && bs.length) hablar(u.content, bs[bs.length - 1]); }
   }
   const nueva = () => { if (!S.chat.length) return; S.chat = []; guardar(); pintarChat(); toast("Conversación nueva"); };
   setTimeout(pintarChat, 0);
   return h("section", { class: "pantalla" },
-    h("div", { class: "barra" }, volver(), vozBtn, window.speechSynthesis ? otraBtn : "", h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
+    h("div", { class: "barra" }, volver(), h("button", { class: "btn txt chico", onclick: nueva }, "Empezar de nuevo")),
     h("div", { class: "centro", style: "display:flex;justify-content:center" }, oveja("escuchando", "m")),
     lista,
-    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, h("div", { class: "herr" }, emBtn, micBtn, btn), ta),
-      h("button", { class: "volver-abajo", onclick: () => { if (window.speechSynthesis) speechSynthesis.cancel(); history.back(); } }, "‹ Volver al menú")));
+    h("div", { class: "compositor-w" }, panel, h("div", { class: "compositor" }, h("div", { class: "herr" }, emBtn, btn), ta),
+      h("button", { class: "volver-abajo", onclick: () => history.back() }, "‹ Volver al menú")));
 }
 
 /* ---------- Respaldo ---------- */
